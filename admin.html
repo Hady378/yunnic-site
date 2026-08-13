@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YUNNIC — Administração</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+  :root{
+    --bg:#0b0b0c; --panel:#141416; --panel-alt:#1a1a1d;
+    --ink:#f5f5f4; --ink-dim:#9a9a9f; --line:#2a2a2e; --accent:#d4af37;
+    --danger:#c04b4b;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--ink); font-family:'Space Grotesk', sans-serif; min-height:100vh;}
+  .display{font-family:'Archivo Black', sans-serif;}
+  input, select, button, textarea{font-family:inherit;}
+  .wrap{max-width:920px; margin:0 auto; padding:40px 24px 100px;}
+
+  /* Login */
+  .login-screen{min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px;}
+  .login-box{width:100%; max-width:360px; border:1px solid var(--line); background:var(--panel); padding:40px 32px;}
+  .login-box .logo{display:flex; align-items:center; gap:10px; margin-bottom:32px;}
+  .login-box .logo svg{height:26px; width:auto;}
+  .login-box .logo span{font-family:'Archivo Black'; font-size:15px; letter-spacing:0.18em;}
+  .login-box h1{font-size:20px; margin-bottom:24px;}
+  .field{margin-bottom:16px;}
+  .field label{display:block; font-size:11px; letter-spacing:0.1em; text-transform:uppercase; color:var(--ink-dim); margin-bottom:8px;}
+  .field input, .field select, .field textarea{
+    width:100%; background:var(--bg); border:1px solid var(--line); color:var(--ink);
+    padding:12px 14px; font-size:14px;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus{outline:none; border-color:var(--accent);}
+  .btn{background:var(--ink); color:var(--bg); border:1px solid var(--ink); padding:13px 24px; font-size:13px; letter-spacing:0.08em; text-transform:uppercase; font-weight:600; cursor:pointer; width:100%;}
+  .btn:hover{background:var(--accent); border-color:var(--accent);}
+  .btn-outline{background:none; border:1px solid var(--line); color:var(--ink-dim); padding:11px 20px; font-size:12px; letter-spacing:0.08em; text-transform:uppercase; cursor:pointer;}
+  .btn-outline:hover{border-color:var(--accent); color:var(--accent);}
+  .btn-danger{background:none; border:1px solid var(--danger); color:var(--danger); padding:9px 14px; font-size:11px; letter-spacing:0.05em; text-transform:uppercase; cursor:pointer;}
+  .btn-danger:hover{background:var(--danger); color:var(--ink);}
+  .error-msg{color:var(--danger); font-size:12.5px; margin-top:12px;}
+  .success-msg{color:var(--accent); font-size:12.5px; margin-top:12px;}
+  .link-btn{background:none; border:none; color:var(--ink-dim); font-size:12px; text-decoration:underline; cursor:pointer; margin-top:18px; padding:0; display:block;}
+  .link-btn:hover{color:var(--accent);}
+  .role-pill{font-size:10px; letter-spacing:0.08em; text-transform:uppercase; padding:4px 10px; border:1px solid var(--accent); color:var(--accent); margin-left:10px;}
+  .locked-note{padding:24px; border:1px dashed var(--line); color:var(--ink-dim); font-size:13px; line-height:1.6; text-align:center;}
+
+  /* Dashboard */
+  .dash-header{display:flex; justify-content:space-between; align-items:center; padding-bottom:24px; border-bottom:1px solid var(--line); margin-bottom:36px;}
+  .dash-header .logo{display:flex; align-items:center; gap:10px;}
+  .dash-header .logo svg{height:24px; width:auto;}
+  .dash-header .logo span{font-family:'Archivo Black'; font-size:14px; letter-spacing:0.16em;}
+  .dash-header .tag{font-size:11px; color:var(--ink-dim); letter-spacing:0.1em; text-transform:uppercase;}
+
+  .tabs{display:flex; gap:1px; background:var(--line); border:1px solid var(--line); margin-bottom:32px;}
+  .tab-btn{flex:1; background:var(--panel); border:none; color:var(--ink-dim); padding:14px; font-size:12px; letter-spacing:0.08em; text-transform:uppercase; font-weight:600; cursor:pointer;}
+  .tab-btn.active{background:var(--ink); color:var(--bg);}
+  .tab-panel{display:none;}
+  .tab-panel.active{display:block;}
+
+  .panel-box{border:1px solid var(--line); background:var(--panel); padding:28px;}
+  .panel-box h2{font-size:16px; margin-bottom:20px;}
+  .row-2{display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+  .row-3{display:grid; grid-template-columns:2fr 1fr 1fr; gap:16px;}
+
+  .product-list{margin-top:32px; display:flex; flex-direction:column; gap:1px; background:var(--line); border:1px solid var(--line);}
+  .product-row{background:var(--panel); display:flex; align-items:center; gap:16px; padding:14px 18px;}
+  .product-row img{width:54px; height:54px; object-fit:cover; background:#2a2a2a; flex-shrink:0;}
+  .product-row .p-info{flex:1; min-width:0;}
+  .product-row .p-name{font-size:13.5px; font-weight:600;}
+  .product-row .p-meta{font-size:11.5px; color:var(--ink-dim); margin-top:3px;}
+  .product-row .p-actions{display:flex; gap:8px; flex-shrink:0;}
+  .status-pill{font-size:10px; letter-spacing:0.05em; text-transform:uppercase; padding:3px 8px; border:1px solid var(--line); color:var(--ink-dim);}
+  .status-pill.active{border-color:var(--accent); color:var(--accent);}
+
+  .section-title{font-size:11px; letter-spacing:0.15em; text-transform:uppercase; color:var(--ink-dim); margin:28px 0 14px;}
+
+  @media (max-width:700px){
+    .row-2, .row-3{grid-template-columns:1fr;}
+    .product-row{flex-wrap:wrap;}
+  }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="login-screen" id="login-screen">
+  <div class="login-box">
+    <div class="logo">
+      <svg viewBox="0 0 60 70" fill="none"><path d="M10 4 L24 27 L24 66" stroke="#f5f5f4" stroke-width="5"/><path d="M38 4 L24 27" stroke="#f5f5f4" stroke-width="5"/><path d="M22 4 L22 45 Q22 58 36 58 Q50 58 50 45 L50 4" stroke="#f5f5f4" stroke-width="5" fill="none"/></svg>
+      <span>YUNNIC</span>
+    </div>
+    <h1 class="display">Área de Administração</h1>
+    <form id="login-form">
+      <div class="field"><label>Email</label><input type="email" id="login-email" required></div>
+      <div class="field"><label>Palavra-passe</label><input type="password" id="login-password" required></div>
+      <button class="btn" type="submit">Entrar</button>
+      <div class="error-msg" id="login-error"></div>
+      <div class="success-msg" id="login-success"></div>
+      <button type="button" class="link-btn" onclick="toggleForgotPassword(true)">Esqueci-me da password</button>
+    </form>
+
+    <form id="forgot-form" style="display:none;">
+      <p style="font-size:12.5px; color:var(--ink-dim); margin-bottom:16px; line-height:1.6;">Introduz o teu email — enviamos um link para definires uma nova password.</p>
+      <div class="field"><label>Email</label><input type="email" id="forgot-email" required></div>
+      <button class="btn" type="submit">Enviar Link</button>
+      <div class="error-msg" id="forgot-error"></div>
+      <div class="success-msg" id="forgot-success"></div>
+      <button type="button" class="link-btn" onclick="toggleForgotPassword(false)">Voltar ao login</button>
+    </form>
+
+    <form id="reset-form" style="display:none;">
+      <p style="font-size:12.5px; color:var(--ink-dim); margin-bottom:16px; line-height:1.6;">Define a tua nova password.</p>
+      <div class="field"><label>Nova Password</label><input type="password" id="reset-password" required minlength="6"></div>
+      <button class="btn" type="submit">Guardar Nova Password</button>
+      <div class="error-msg" id="reset-error"></div>
+    </form>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div class="wrap" id="dashboard" style="display:none;">
+  <div class="dash-header">
+    <div class="logo">
+      <svg viewBox="0 0 60 70" fill="none"><path d="M10 4 L24 27 L24 66" stroke="#f5f5f4" stroke-width="5"/><path d="M38 4 L24 27" stroke="#f5f5f4" stroke-width="5"/><path d="M22 4 L22 45 Q22 58 36 58 Q50 58 50 45 L50 4" stroke="#f5f5f4" stroke-width="5" fill="none"/></svg>
+      <span>YUNNIC · Admin</span>
+      <span class="role-pill" id="role-pill">—</span>
+    </div>
+    <button class="btn-outline" onclick="logout()">Sair</button>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="produtos" onclick="switchTab('produtos')">Produtos</button>
+    <button class="tab-btn" data-tab="pagamento" onclick="switchTab('pagamento')" id="tab-btn-pagamento">Pagamento</button>
+  </div>
+
+  <!-- PRODUTOS -->
+  <div class="tab-panel active" id="tab-produtos">
+    <div class="panel-box">
+      <h2 id="form-title">Adicionar Novo Produto</h2>
+      <form id="product-form">
+        <input type="hidden" id="p-id">
+        <div class="row-2">
+          <div class="field"><label>Nome do Produto</label><input type="text" id="p-name" required placeholder="Ex: T-shirt YUNNIC — Frente"></div>
+          <div class="field"><label>Coleção / Drop</label><input type="text" id="p-collection" required placeholder="Ex: Coleção Verão 2026" value="Coleção Atual"></div>
+        </div>
+        <div class="row-3">
+          <div class="field"><label>Descrição curta</label><input type="text" id="p-tag" placeholder="Ex: Algodão pesado · Preto"></div>
+          <div class="field"><label>Preço</label><input type="number" id="p-price" step="0.01" required placeholder="12000"></div>
+          <div class="field"><label>Moeda</label><input type="text" id="p-currency" value="Kz"></div>
+        </div>
+        <div class="field"><label>Foto do Produto</label><input type="file" id="p-image" accept="image/*"></div>
+        <div class="field"><label>Ordem de exibição (menor aparece primeiro)</label><input type="number" id="p-sort" value="0"></div>
+        <div class="field">
+          <label><input type="checkbox" id="p-active" checked style="width:auto; margin-right:8px;">Produto ativo (visível no site)</label>
+        </div>
+        <div style="display:flex; gap:12px; margin-top:20px;">
+          <button class="btn" type="submit" style="width:auto; flex:1;">Guardar Produto</button>
+          <button class="btn-outline" type="button" id="cancel-edit" onclick="resetProductForm()" style="display:none;">Cancelar edição</button>
+        </div>
+        <div class="success-msg" id="product-success"></div>
+        <div class="error-msg" id="product-error"></div>
+      </form>
+    </div>
+
+    <div class="section-title">Produtos Publicados</div>
+    <div class="product-list" id="product-list"></div>
+  </div>
+
+  <!-- PAGAMENTO -->
+  <div class="tab-panel" id="tab-pagamento">
+    <div class="panel-box" id="payment-locked" style="display:none;">
+      <div class="locked-note">Só administradores podem ver e editar os dados de pagamento. A tua conta tem permissão de <strong>editor</strong> (gestão de produtos apenas).</div>
+    </div>
+    <div class="panel-box" id="payment-unlocked">
+      <h2>Dados de Pagamento</h2>
+      <form id="payment-form">
+        <div class="section-title" style="margin-top:0;">Referência</div>
+        <div class="row-2">
+          <div class="field"><label>Entidade</label><input type="text" id="pay-entidade"></div>
+          <div class="field"><label>Referência</label><input type="text" id="pay-referencia"></div>
+        </div>
+        <div class="section-title">Multicaixa Express</div>
+        <div class="field"><label>Número</label><input type="text" id="pay-multicaixa"></div>
+        <div class="section-title">IBAN</div>
+        <div class="row-2">
+          <div class="field"><label>IBAN</label><input type="text" id="pay-iban" placeholder="AO06 0000 0000 0000 0000 0000 0"></div>
+          <div class="field"><label>Titular da Conta</label><input type="text" id="pay-iban-titular" value="YUNNIC"></div>
+        </div>
+        <div class="field"><label>Banco</label><input type="text" id="pay-iban-banco"></div>
+        <div class="section-title">Redes Sociais</div>
+        <div class="field"><label>Instagram (sem @)</label><input type="text" id="pay-instagram" placeholder="hc.hady"></div>
+        <button class="btn" type="submit" style="width:auto; margin-top:12px;">Guardar Alterações</button>
+        <div class="success-msg" id="payment-success"></div>
+      </form>
+    </div>
+  </div>
+
+</div>
+
+<script src="config.js"></script>
+<script>
+  // ---------- Autenticação ----------
+  let currentUserRole = null;
+
+  document.getElementById('login-form').addEventListener('submit', async function(e){
+    e.preventDefault();
+    const email = document.getElementById('login-email').value;
+    const password = document.getElementById('login-password').value;
+    const errorEl = document.getElementById('login-error');
+    errorEl.innerText = '';
+
+    const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+    if(error){
+      errorEl.innerText = 'Email ou palavra-passe incorretos.';
+      return;
+    }
+    await showDashboard();
+  });
+
+  async function logout(){
+    await supabaseClient.auth.signOut();
+    currentUserRole = null;
+    document.getElementById('dashboard').style.display = 'none';
+    document.getElementById('login-screen').style.display = 'flex';
+    toggleForgotPassword(false);
+  }
+
+  async function checkSession(){
+    const { data } = await supabaseClient.auth.getSession();
+    if(data.session){
+      await showDashboard();
+    }
+  }
+
+  async function loadUserRole(){
+    const { data: { user } } = await supabaseClient.auth.getUser();
+    if(!user) return null;
+    const { data, error } = await supabaseClient
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .single();
+    if(error || !data) return null;
+    return data.role;
+  }
+
+  async function showDashboard(){
+    currentUserRole = await loadUserRole();
+
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+
+    const pill = document.getElementById('role-pill');
+    const paymentTabBtn = document.getElementById('tab-btn-pagamento');
+    const paymentLocked = document.getElementById('payment-locked');
+    const paymentUnlocked = document.getElementById('payment-unlocked');
+
+    if(currentUserRole === 'admin'){
+      pill.innerText = 'Administrador';
+      paymentLocked.style.display = 'none';
+      paymentUnlocked.style.display = 'block';
+    } else if(currentUserRole === 'editor'){
+      pill.innerText = 'Editor';
+      paymentLocked.style.display = 'block';
+      paymentUnlocked.style.display = 'none';
+    } else {
+      pill.innerText = 'Sem permissões';
+      paymentLocked.style.display = 'block';
+      paymentUnlocked.style.display = 'none';
+    }
+
+    loadProductList();
+    if(currentUserRole === 'admin') loadPaymentSettings();
+  }
+
+  // ---------- Separadores ----------
+  function switchTab(tab){
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tab));
+  }
+
+  // ---------- Recuperação de password ----------
+  function toggleForgotPassword(show){
+    document.getElementById('login-form').style.display = show ? 'none' : 'block';
+    document.getElementById('forgot-form').style.display = show ? 'block' : 'none';
+    document.getElementById('login-error').innerText = '';
+    document.getElementById('login-success').innerText = '';
+  }
+
+  document.getElementById('forgot-form').addEventListener('submit', async function(e){
+    e.preventDefault();
+    const email = document.getElementById('forgot-email').value;
+    const errorEl = document.getElementById('forgot-error');
+    const successEl = document.getElementById('forgot-success');
+    errorEl.innerText = ''; successEl.innerText = '';
+
+    const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + window.location.pathname
+    });
+    if(error){
+      errorEl.innerText = 'Não foi possível enviar o email: ' + error.message;
+      return;
+    }
+    successEl.innerText = 'Se esse email existir, foi enviado um link para redefinires a password.';
+  });
+
+  // Supabase dispara este evento quando o utilizador chega através do link do email
+  supabaseClient.auth.onAuthStateChange((event, session) => {
+    if(event === 'PASSWORD_RECOVERY'){
+      document.getElementById('login-form').style.display = 'none';
+      document.getElementById('forgot-form').style.display = 'none';
+      document.getElementById('reset-form').style.display = 'block';
+    }
+  });
+
+  document.getElementById('reset-form').addEventListener('submit', async function(e){
+    e.preventDefault();
+    const newPassword = document.getElementById('reset-password').value;
+    const errorEl = document.getElementById('reset-error');
+    errorEl.innerText = '';
+
+    const { error } = await supabaseClient.auth.updateUser({ password: newPassword });
+    if(error){
+      errorEl.innerText = 'Erro ao atualizar password: ' + error.message;
+      return;
+    }
+    document.getElementById('reset-form').style.display = 'none';
+    await showDashboard();
+  });
+
+  // ---------- Produtos: listar ----------
+  async function loadProductList(){
+    const list = document.getElementById('product-list');
+    const { data, error } = await supabaseClient
+      .from('products')
+      .select('*')
+      .order('collection', { ascending: true })
+      .order('sort_order', { ascending: true });
+
+    if(error){ list.innerHTML = '<div class="product-row">Erro ao carregar produtos.</div>'; return; }
+    if(!data || data.length === 0){ list.innerHTML = '<div class="product-row">Ainda não há produtos.</div>'; return; }
+
+    list.innerHTML = '';
+    data.forEach(p => {
+      const row = document.createElement('div');
+      row.className = 'product-row';
+      row.innerHTML = `
+        <img src="${p.image_url || ''}" alt="">
+        <div class="p-info">
+          <div class="p-name">${p.name}</div>
+          <div class="p-meta">${p.collection} · ${Number(p.price).toLocaleString('pt-PT')} ${p.currency}
+            <span class="status-pill ${p.active ? 'active' : ''}">${p.active ? 'Ativo' : 'Inativo'}</span>
+          </div>
+        </div>
+        <div class="p-actions">
+          <button class="btn-outline" onclick='editProduct(${JSON.stringify(p)})'>Editar</button>
+          <button class="btn-danger" onclick="deleteProduct('${p.id}')">Apagar</button>
+        </div>`;
+      list.appendChild(row);
+    });
+  }
+
+  function editProduct(p){
+    document.getElementById('form-title').innerText = 'Editar Produto';
+    document.getElementById('p-id').value = p.id;
+    document.getElementById('p-name').value = p.name;
+    document.getElementById('p-collection').value = p.collection;
+    document.getElementById('p-tag').value = p.tag || '';
+    document.getElementById('p-price').value = p.price;
+    document.getElementById('p-currency').value = p.currency || 'Kz';
+    document.getElementById('p-sort').value = p.sort_order || 0;
+    document.getElementById('p-active').checked = p.active;
+    document.getElementById('cancel-edit').style.display = 'inline-block';
+    window.scrollTo({top:0, behavior:'smooth'});
+  }
+
+  function resetProductForm(){
+    document.getElementById('product-form').reset();
+    document.getElementById('p-id').value = '';
+    document.getElementById('p-currency').value = 'Kz';
+    document.getElementById('p-collection').value = 'Coleção Atual';
+    document.getElementById('form-title').innerText = 'Adicionar Novo Produto';
+    document.getElementById('cancel-edit').style.display = 'none';
+  }
+
+  async function deleteProduct(id){
+    if(!confirm('Tens a certeza que queres apagar este produto?')) return;
+    const { error } = await supabaseClient.from('products').delete().eq('id', id);
+    if(error){ alert('Erro ao apagar produto.'); return; }
+    loadProductList();
+  }
+
+  // ---------- Produtos: guardar (criar/editar) ----------
+  document.getElementById('product-form').addEventListener('submit', async function(e){
+    e.preventDefault();
+    const successEl = document.getElementById('product-success');
+    const errorEl = document.getElementById('product-error');
+    successEl.innerText = ''; errorEl.innerText = '';
+
+    const id = document.getElementById('p-id').value;
+    const imageFile = document.getElementById('p-image').files[0];
+    let imageUrl = null;
+
+    if(imageFile){
+      const filePath = `${Date.now()}_${imageFile.name}`;
+      const { error: uploadError } = await supabaseClient.storage
+        .from('product-images')
+        .upload(filePath, imageFile);
+      if(uploadError){
+        errorEl.innerText = 'Erro ao enviar imagem: ' + uploadError.message;
+        return;
+      }
+      const { data: publicUrlData } = supabaseClient.storage.from('product-images').getPublicUrl(filePath);
+      imageUrl = publicUrlData.publicUrl;
+    }
+
+    const payload = {
+      name: document.getElementById('p-name').value,
+      collection: document.getElementById('p-collection').value,
+      tag: document.getElementById('p-tag').value,
+      price: parseFloat(document.getElementById('p-price').value),
+      currency: document.getElementById('p-currency').value || 'Kz',
+      sort_order: parseInt(document.getElementById('p-sort').value) || 0,
+      active: document.getElementById('p-active').checked,
+    };
+    if(imageUrl) payload.image_url = imageUrl;
+
+    let result;
+    if(id){
+      result = await supabaseClient.from('products').update(payload).eq('id', id);
+    } else {
+      if(!imageUrl){
+        errorEl.innerText = 'Escolhe uma foto para o novo produto.';
+        return;
+      }
+      result = await supabaseClient.from('products').insert(payload);
+    }
+
+    if(result.error){
+      errorEl.innerText = 'Erro ao guardar: ' + result.error.message;
+      return;
+    }
+
+    successEl.innerText = 'Produto guardado com sucesso.';
+    resetProductForm();
+    loadProductList();
+    setTimeout(() => successEl.innerText = '', 3000);
+  });
+
+  // ---------- Pagamento ----------
+  async function loadPaymentSettings(){
+    const { data, error } = await supabaseClient.from('payment_settings').select('*').eq('id', 1).single();
+    if(error || !data) return;
+    document.getElementById('pay-entidade').value = data.entidade || '';
+    document.getElementById('pay-referencia').value = data.referencia || '';
+    document.getElementById('pay-multicaixa').value = data.multicaixa_numero || '';
+    document.getElementById('pay-iban').value = data.iban || '';
+    document.getElementById('pay-iban-titular').value = data.iban_titular || 'YUNNIC';
+    document.getElementById('pay-iban-banco').value = data.iban_banco || '';
+    document.getElementById('pay-instagram').value = data.instagram_handle || '';
+  }
+
+  document.getElementById('payment-form').addEventListener('submit', async function(e){
+    e.preventDefault();
+    if(currentUserRole !== 'admin'){
+      alert('Só administradores podem editar os dados de pagamento.');
+      return;
+    }
+    const payload = {
+      id: 1,
+      entidade: document.getElementById('pay-entidade').value,
+      referencia: document.getElementById('pay-referencia').value,
+      multicaixa_numero: document.getElementById('pay-multicaixa').value,
+      iban: document.getElementById('pay-iban').value,
+      iban_titular: document.getElementById('pay-iban-titular').value,
+      iban_banco: document.getElementById('pay-iban-banco').value,
+      instagram_handle: document.getElementById('pay-instagram').value,
+    };
+    const { error } = await supabaseClient.from('payment_settings').upsert(payload);
+    const successEl = document.getElementById('payment-success');
+    if(error){ alert('Erro ao guardar: ' + error.message); return; }
+    successEl.innerText = 'Dados de pagamento atualizados.';
+    setTimeout(() => successEl.innerText = '', 3000);
+  });
+
+  checkSession();
+</script>
+
+</body>
+</html>
